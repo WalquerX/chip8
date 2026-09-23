@@ -26,6 +26,33 @@ impl Chip8 {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub enum Instruction {
+    ClearScreen, // 00E0
+    JumpTo { nnn: u16 }, // 1NNN
+    SetRegister { x: u8, nn: u8 }, // 6XNN
+    AddValueToRegister { x: u8, nn: u8 }, // 7XNN
+    SetIndex { nnn: u16 }, // ANNN
+    Draw { x: u8, y: u8, n: u8 }, // DXYN
+    Unknown(u16),
+}
+
+pub fn decode( instruction: u16) -> Instruction {
+    let group = instruction >> 12;
+    match group {
+        0x0 => match instruction {
+            0x00E0 => Instruction::ClearScreen,
+            _ => Instruction::Unknown(instruction),
+        },
+        0x1 => Instruction::JumpTo { nnn: instruction & 0x0FFF},
+        0x6 => Instruction::SetRegister { x: (( instruction & 0x0F00 ) >> 8) as u8, nn: (instruction & 0x00FF) as u8},
+        0x7 => Instruction::AddValueToRegister { x: (( instruction & 0x0F00 ) >> 8) as u8, nn: (instruction & 0x00FF) as u8},
+        0xA => Instruction::SetIndex { nnn: instruction & 0x0FFF },
+        0xD => Instruction::Draw { x: ((instruction & 0x0F00) >> 8) as u8, y: ((instruction & 0x00F0) >> 4) as u8, n: (instruction & 0x000F) as u8},
+        _ => Instruction::Unknown(instruction),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,5 +105,16 @@ mod tests {
         let second = chip8_instance.fetch();
         assert_eq!(first, second);
         assert_eq!(chip8_instance.pc, 0x200);
+    }
+
+    #[test]
+    fn decode_works() {
+        assert_eq!(decode(0x00E0), Instruction::ClearScreen);
+        assert_eq!(decode(0x1228), Instruction::JumpTo { nnn: 0x228 });
+        assert_eq!(decode(0x6A12), Instruction::SetRegister { x: 0xA, nn: 0x12 });
+        assert_eq!(decode(0x7301), Instruction::AddValueToRegister { x: 0x3, nn: 0x01 });
+        assert_eq!(decode(0xA22A), Instruction::SetIndex { nnn: 0x22A });
+        assert_eq!(decode(0xD01F), Instruction::Draw { x: 0x0, y: 0x1, n: 0xF });
+        assert_eq!(decode(0x0000), Instruction::Unknown(0x0000));
     }
 }
