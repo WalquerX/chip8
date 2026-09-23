@@ -24,6 +24,14 @@ impl Chip8 {
         // and the shift convert it to XXXX XXXX 0000 0000
         (high << 8) | low
     }
+
+    pub fn execute(&mut self, instruction: Instruction) -> {
+        match instruction {
+            SetRegister { x, nn} => {},
+            SetIndex { nnn } => {},
+            _ => panic!,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]
