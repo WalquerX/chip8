@@ -46,11 +46,11 @@ References:
 
 Extension:
 
-XO-CHIP extend the memory from 4kB to 64 KB, what that will change/break. How would you propose solving it? 
+XO-CHIP extend the memory from 4kB to 64 KB, what that will change/break. How can that be solved? 
 
 Addresses now need 16 bits.
 
-Before you read anything about later CHIP-8 extensions, answer:
+Before reading anything about later CHIP-8 extensions, answer:
 
 Which instructions break?
-Using your axes, design two or three fixes. For each one, write what it makes easy and what it makes hard.
+Using the axes, design two or three fixes. For each one, write what it makes easy and what it makes hard.
