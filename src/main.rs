@@ -1,7 +1,9 @@
 
 pub struct Chip8 {
     memory: [u8; 4096],
-    // An address needs 12 bits. 12 bits gives space for 4096 positions. u16 covers it. 
+    // pc stands for program counter.
+    // An address needs 12 bits. 12 bits gives space for 4096 positions. u16 covers it.
+    // in other words pc is 16 bits to be able to holde the maximum memory address 0xFFF.
     pc: u16, 
 }
 
@@ -25,11 +27,11 @@ impl Chip8 {
         (high << 8) | low
     }
 
-    pub fn execute(&mut self, instruction: Instruction) -> {
+    pub fn execute(&mut self, instruction: Instruction) {
         match instruction {
-            SetRegister { x, nn} => {},
-            SetIndex { nnn } => {},
-            _ => panic!,
+            Instruction::SetRegister { x:_, nn:_} => {},
+            Instruction::SetIndex { nnn:_ } => {},
+            _ => panic!(),
         }
     }
 }

@@ -43,14 +43,4 @@ References:
 
 - [Guide to making a CHIP-8 emulator](https://tobiasvl.github.io/blog/write-a-chip-8-emulator/)
 - [Tecnical reference](http://devernay.free.fr/hacks/chip8/C8TECH10.HTM)
-
-Extension:
-
-XO-CHIP extend the memory from 4kB to 64 KB, what that will change/break. How can that be solved? 
-
-Addresses now need 16 bits.
-
-Before reading anything about later CHIP-8 extensions, answer:
-
-Which instructions break?
-Using the axes, design two or three fixes. For each one, write what it makes easy and what it makes hard.
+- [Building a CHIP-8 Emulator C++](https://austinmorlan.com/posts/chip8_emulator/)
