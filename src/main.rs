@@ -94,6 +94,7 @@ fn decode( instruction: Opcode) -> Instruction {
     }
 }
 
+#[derive(PartialEq, Debug)]
 struct Opcode(u16);
 
 impl Opcode {
@@ -153,33 +154,34 @@ mod tests {
         assert_eq!(chip8_instance.memory[0x1FF], 0u8);
     }
 
-    // #[test]
-    // fn fetch_works() {
-    //     let mut chip8_instance = Chip8::new();
-    //     let program = [0xA2, 0x2A];
-    //     chip8_instance.load(&program);
-    //     let first_instruction = chip8_instance.fetch();
-    //     assert_eq!(first_instruction, 0xA22A);
-    // }
+    #[test]
+    fn fetch_works() {
+        let mut chip8_instance = Chip8::new();
+        let program = [0xA2, 0x2A];
+        chip8_instance.load(&program);
+        let first_instruction = chip8_instance.fetch();
+        assert_eq!(first_instruction.0, 0xA22A);
+    }
 
-    // #[test]
-    // fn fetch_reads_at_pc() {
-    //     let mut chip8_instance = Chip8::new();
-    //     let program = [0xA2, 0x2A, 0x60, 0x0C];
-    //     chip8_instance.load(&program);
-    //     chip8_instance.pc = 0x202;
-    //     assert_eq!(chip8_instance.fetch(), 0x600C);
-    // }
+    #[test]
+    fn fetch_reads_at_pc() {
+        let mut chip8_instance = Chip8::new();
+        let program = [0xA2, 0x2A, 0x60, 0x0C];
+        chip8_instance.load(&program);
+        chip8_instance.pc = 0x202;
+        let first_instruction = chip8_instance.fetch();
+        assert_eq!(first_instruction.0, 0x600C);
+    }
 
-    // #[test]
-    // fn fetch_does_not_change_the_machine() {
-    //     let mut chip8_instance = Chip8::new();
-    //     chip8_instance.load(&[0xA2, 0x2A]);
-    //     let first = chip8_instance.fetch();
-    //     let second = chip8_instance.fetch();
-    //     assert_eq!(first, second);
-    //     assert_eq!(chip8_instance.pc, 0x200);
-    // }
+    #[test]
+    fn fetch_does_not_change_the_machine() {
+        let mut chip8_instance = Chip8::new();
+        chip8_instance.load(&[0xA2, 0x2A]);
+        let first = chip8_instance.fetch();
+        let second = chip8_instance.fetch();
+        assert_eq!(first, second);
+        assert_eq!(chip8_instance.pc, 0x200);
+    }
 
     #[test]
     fn decode_works() {
