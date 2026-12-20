@@ -6,6 +6,8 @@ pub struct Chip8 {
     // in other words pc is 16 bits to be able to holde the maximum memory address 0xFFF.
     pc: u16,
     register: [u8; 16],
+    // "I" register is generally used to store memory addresses.
+    i_register: u16,
 }
 
 impl Chip8 {
@@ -14,6 +16,7 @@ impl Chip8 {
             memory: [0; 4096],
             pc: 0x200,
             register: [0; 16],
+            i_register: 0u16,
         }
     }
 
@@ -41,7 +44,9 @@ impl Chip8 {
             Instruction::SetRegister { x, nn} => {
                 self.register[x as usize] = nn;
             },
-            // Instruction::SetIndex { nnn:_ } => {},
+            Instruction::SetIndex { nnn } => {
+                self.i_register = nnn;
+            },
             _ => panic!(),
         }
     }
@@ -193,5 +198,17 @@ mod tests {
         chip8_instance.step();
 
         assert_eq!(chip8_instance.register[0x2], 0x2A);
+    }
+    
+    // Annn: The value of register I is set to nnn. 
+    #[test]
+    fn op_annn_instruction_works() {
+        let mut chip8_instance = Chip8::new();
+        // Put the value 248 in register I
+        let program = [0xA2, 0x48];
+        chip8_instance.load(&program);
+        chip8_instance.step();
+
+        assert_eq!(chip8_instance.i_register, 0x248);
     }
 }
