@@ -21,14 +21,6 @@ impl Chip8 {
         self.memory[0x200..0x200 + program.len()].copy_from_slice(program);
     }
 
-    // pub fn fetch(&self) -> u16 {
-    //     let high = self.memory[self.pc as usize] as u16;
-    //     let low = self.memory[self.pc as usize + 1] as u16;
-    //     // casting a u8 into a u16 left us with something like 0000 0000 XXXX XXXX
-    //     // and the shift convert it to XXXX XXXX 0000 0000
-    //     (high << 8) | low
-    // }
-
     fn fetch(&self) -> Opcode {
         let high = self.memory[self.pc as usize];
         let low = self.memory[self.pc as usize + 1];
@@ -43,18 +35,6 @@ impl Chip8 {
         let instruction = decode(opcode);
         self.execute(instruction);
     }
-
-    //     pub fn step(&mut self) -> i32 {
-    //     // Over to you to implement `step`!
-    //     let current_opcode = self.mem[self.pc];
-    //     println!("{current_opcode}");
-    //     if current_opcode == 0 {
-    //         return 256;
-    //     }
-    //     self.pc = self.pc + 1;
-    //     return 1;
-    //     //self.mem.first().unwrap();
-    // }
 
     pub fn execute(&mut self, instruction: Instruction) {
         match instruction {
