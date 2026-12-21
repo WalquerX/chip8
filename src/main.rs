@@ -8,6 +8,7 @@ pub struct Chip8 {
     register: [u8; 16],
     // "I" register is generally used to store memory addresses.
     i_register: u16,
+    display: [bool; 64 * 32],
 }
 
 impl Chip8 {
@@ -17,6 +18,7 @@ impl Chip8 {
             pc: 0x200,
             register: [0; 16],
             i_register: 0u16,
+            display: [false; 64 * 32]
         }
     }
 
@@ -24,7 +26,7 @@ impl Chip8 {
         self.memory[0x200..0x200 + program.len()].copy_from_slice(program);
     }
 
-    fn fetch(&self) -> Opcode {
+    fn fetch(&mut self) -> Opcode {
         let high = self.memory[self.pc as usize];
         let low = self.memory[self.pc as usize + 1];
         // casting a u8 into a u16 left us with something like 0000 0000 XXXX XXXX
@@ -35,6 +37,7 @@ impl Chip8 {
 
     pub fn step(&mut self) {
         let opcode = self.fetch();
+        self.pc += 2;
         let instruction = decode(opcode);
         self.execute(instruction);
     }
@@ -46,6 +49,12 @@ impl Chip8 {
             },
             Instruction::SetIndex { nnn } => {
                 self.i_register = nnn;
+            },
+            Instruction::AddValueToRegister { x, nn } => {
+                self.register[x as usize] = self.register[x as usize] + nn
+            },
+            Instruction::JumpTo { nnn } => {
+                self.pc = nnn;
             },
             _ => panic!(),
         }
@@ -211,4 +220,87 @@ mod tests {
 
         assert_eq!(chip8_instance.i_register, 0x248);
     }
+
+    // 7XKK: Set Vx = Vx + kk, so adding kk to the value of Vx
+    #[test]
+    fn op_7xkk_instruction_works() {
+        let mut chip8_instance = Chip8::new();
+        // add the value 
+        let program = [0x60, 0x0C, 0x70, 0x08];
+        chip8_instance.load(&program);
+        chip8_instance.step();
+        chip8_instance.step();
+
+        assert_eq!(chip8_instance.register[0x0], 0x14);
+    }
+
+    // 1NNN: Jump to location nnn.
+    #[test]
+    fn op_1nnn_instruction_works() {
+        let mut chip8_instance = Chip8::new();
+        // set program counter to nnn
+        let program = [0x12, 0x28];
+        chip8_instance.load(&program);
+        chip8_instance.step();
+
+        assert_eq!(chip8_instance.pc, 0x228);
+    }
+
+    // DXYN: draw an N-byte sprite from memory at I, at position (Vx, Vy). Set VF = collision.
+    //
+    // The display is 64 x 32 pixels. Each pixel is on or off.
+    // The ROM holds sprite data: one byte for each line of a sprite, 
+    // 8 pixels wide. A sprite is 8 x N, with N from 1 to 15.
+    // A big picture is drawn in several sprites.
+    //
+    // Display: 64 x 32 pixels, in its own buffer. (0, 0) is the top-left corner.
+    //
+    //   x →     0                                                             63
+    //   y 0    +----------------------------------------------------------------+
+    //   ↓      |                                                                |
+    //          |            (Vx, Vy)                                            |
+    //          |            +--------+                                          |
+    //          |            | sprite |  8 pixels wide                           |
+    //          |            | 8 x N  |  N lines (1 to 15)                       |
+    //          |            +--------+                                          |
+    //          |                                                                |
+    //     31   +----------------------------------------------------------------+
+    //
+    // The ROM does not hold the display. It holds sprite data:
+    // one byte for each line of a sprite. Example: IBM ROM, first strip.
+    //
+    //   I = 0x22A, N = 15, (Vx, Vy) = (12, 8)
+    //
+    // Before DXYN, the program must set:
+    //   - I:      the address of the first sprite byte
+    //   - (Vx, Vy): the coordinate of the top-left corner of the sprite (X and Y are register numbers)
+    //
+    // The draw uses XOR. A 1 bit flips the pixel, and a 0 bit changes nothing.
+    // VF = 0 before the draw. If a pixel goes from on to off, VF = 1 (collision).
+    // A game uses VF to detect a hit, for example the ball hits the paddle.
+    // #[test]
+    // fn op_dxyn_instruction_works() { 
+    //     let mut chip8_instance = Chip8::new();
+    //     // Draw the first sprite of IBM logo ROM
+    //     let program = [
+    //         0xA2, 0x08, // I = 0x208 (the sprite, after the code)
+    //         0x60, 0x0C, // V0 = 12
+    //         0x61, 0x08, // V1 = 8
+    //         0xD0, 0x1F, // draw 15 lines from I at (V0, V1)
+    //         // sprite: first strip of the IBM logo, 15 bytes, at 0x208
+    //         0xFF, 0x00, 0xFF, 0x00, 0x3C, 0x00, 0x3C, 0x00,
+    //         0x3C, 0x00, 0x3C, 0x00, 0xFF, 0x00, 0xFF,
+    //     ];
+
+    //     chip8_instance.load(&program);
+    //     chip8_instance.step();
+    //     chip8_instance.step();
+    //     chip8_instance.step();
+    //     chip8_instance.step();
+
+    //     assert_eq!(chip8_instance.pc, 0x20A);
+    //     assert_eq!(chip8_instance.i_register, 0x22A);
+    //     assert_eq!(chip8_instance.register[0x0], 0x0C);
+    //     assert_eq!(chip8_instance.register[0x1], 0x08);
+    // }
 }
