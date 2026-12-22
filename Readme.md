@@ -44,3 +44,9 @@ References:
 - [Guide to making a CHIP-8 emulator](https://tobiasvl.github.io/blog/write-a-chip-8-emulator/)
 - [Tecnical reference](http://devernay.free.fr/hacks/chip8/C8TECH10.HTM)
 - [Building a CHIP-8 Emulator C++](https://austinmorlan.com/posts/chip8_emulator/)
+
+About "sprite":
+
+- I was following the Cowgod's technical reference. It describes the Dxyn instructions as drawing a sprite (a rectangle of bits of 8 x n, where n can be up to 15). But the word sprite, if you look it up, means something similar to ghost, because it trying to convey the idea of a figure floating independent of the background. That is not what happens in the chip8 display. It turns out, the denomination sprite was added later and was not in the original description of what the draw instruction does. The work originally used is pattern.
+
+- [rca cosmac vip instruction manual 1978](https://vintagecomputer.com/rca-cosmac-vip-instruction-manual-1978.html)

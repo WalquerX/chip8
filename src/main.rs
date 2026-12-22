@@ -5,9 +5,14 @@ pub struct Chip8 {
     // An address needs 12 bits. 12 bits gives space for 4096 positions. u16 covers it.
     // in other words pc is 16 bits to be able to holde the maximum memory address 0xFFF.
     pc: u16,
-    register: [u8; 16],
-    // "I" register is generally used to store memory addresses.
-    i_register: u16,
+    // There are 16 one-byte variables labeled 0-F.
+    //
+    // A 63FF instruction sets variable 3 to the value FF (V3=FF).
+    variable: [u8; 16],
+    // "I" is a memory pointer that can be used to specify any location in RAM.
+    //
+    // An A232  instruction would set I = 0232. I would  then adress memory location 0232.
+    i_pointer: u16,
     display: [bool; 64 * 32],
 }
 
@@ -15,9 +20,9 @@ impl Chip8 {
     pub fn new() -> Self {
         Chip8 {
             memory: [0; 4096],
-            pc: 0x200,
-            register: [0; 16],
-            i_register: 0u16,
+            pc: 0x200, // TODO: consider changing the name of this field
+            variable: [0; 16],
+            i_pointer: 0u16,
             display: [false; 64 * 32]
         }
     }
@@ -29,9 +34,6 @@ impl Chip8 {
     fn fetch(&mut self) -> Opcode {
         let high = self.memory[self.pc as usize];
         let low = self.memory[self.pc as usize + 1];
-        // casting a u8 into a u16 left us with something like 0000 0000 XXXX XXXX
-        // and the shift convert it to XXXX XXXX 0000 0000
-        // (high << 8) | low
         Opcode::from_bytes(high, low)
     }
 
@@ -45,19 +47,49 @@ impl Chip8 {
     pub fn execute(&mut self, instruction: Instruction) {
         match instruction {
             Instruction::SetRegister { x, nn} => {
-                self.register[x as usize] = nn;
+                self.variable[x as usize] = nn;
             },
             Instruction::SetIndex { nnn } => {
-                self.i_register = nnn;
+                self.i_pointer = nnn;
             },
             Instruction::AddValueToRegister { x, nn } => {
-                self.register[x as usize] = self.register[x as usize] + nn
+                self.variable[x as usize] = self.variable[x as usize] + nn
             },
             Instruction::JumpTo { nnn } => {
                 self.pc = nnn;
             },
             _ => panic!(),
         }
+    }
+
+    // will print a 8x1 view of display located by (x, y)
+    //
+    //          |            (Vx, Vy)      8 x 1 pixels wide                     |
+    //          |            +--------+                                          |
+    //          |            +--------+                                          |
+    //
+    pub fn display_view(&self, x: u8, y: u8) -> String {
+        // display hast  64 bits of wide and 32 bits of high
+
+        let x_max = 63;
+        let y_max = 31;
+
+        // at the first row, x define the index of the bit we try to view.
+        // at the second row, x + the max number of x is the index
+        // then at the y row, we have x * x_max * y as the index.
+        let range_start_index: usize =  (x * x_max * y) as usize ;
+        let range_end_index: usize = range_start_index + 8;
+
+        let range: [bool; 8] = self.display[range_start_index..range_end_index].try_into().expect("slice must have length 8");
+
+        let mut result = String::new();
+
+        for bit in range {
+            if bit {result.push_str("#")} else {result.push_str(".")};
+        }
+
+        // let display_row = "........";
+        result
     }
 }
 
@@ -72,6 +104,7 @@ pub enum Instruction {
     Unknown(u16),
 }
 
+// TODO: change names of instructions. eg. Register, Index, are missleading.
 fn decode( instruction: Opcode) -> Instruction {
     let group = instruction.group();
     match group {
@@ -206,7 +239,7 @@ mod tests {
         chip8_instance.load(&program);
         chip8_instance.step();
 
-        assert_eq!(chip8_instance.register[0x2], 0x2A);
+        assert_eq!(chip8_instance.variable[0x2], 0x2A);
     }
     
     // Annn: The value of register I is set to nnn. 
@@ -218,7 +251,7 @@ mod tests {
         chip8_instance.load(&program);
         chip8_instance.step();
 
-        assert_eq!(chip8_instance.i_register, 0x248);
+        assert_eq!(chip8_instance.i_pointer, 0x248);
     }
 
     // 7XKK: Set Vx = Vx + kk, so adding kk to the value of Vx
@@ -231,7 +264,7 @@ mod tests {
         chip8_instance.step();
         chip8_instance.step();
 
-        assert_eq!(chip8_instance.register[0x0], 0x14);
+        assert_eq!(chip8_instance.variable[0x0], 0x14);
     }
 
     // 1NNN: Jump to location nnn.
@@ -245,6 +278,15 @@ mod tests {
 
         assert_eq!(chip8_instance.pc, 0x228);
     }
+
+    // view on display.
+    #[test]
+    fn view_display_works() {
+        let mut chip8_instance = Chip8::new();
+        chip8_instance.display[0x0] = true;
+        assert_eq!(chip8_instance.display_view(0, 0), "#.......")
+    }
+
 
     // DXYN: draw an N-byte sprite from memory at I, at position (Vx, Vy). Set VF = collision.
     //
@@ -299,8 +341,8 @@ mod tests {
     //     chip8_instance.step();
 
     //     assert_eq!(chip8_instance.pc, 0x20A);
-    //     assert_eq!(chip8_instance.i_register, 0x22A);
-    //     assert_eq!(chip8_instance.register[0x0], 0x0C);
-    //     assert_eq!(chip8_instance.register[0x1], 0x08);
+    //     assert_eq!(chip8_instance.i_pointer, 0x22A);
+    //     assert_eq!(chip8_instance.variable[0x0], 0x0C);
+    //     assert_eq!(chip8_instance.variable[0x1], 0x08);
     // }
 }
