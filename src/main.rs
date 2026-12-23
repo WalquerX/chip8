@@ -1,3 +1,34 @@
+use std::{env, fs, process};
+
+fn main() {
+    let path = env::args().nth(1).unwrap_or_else(|| {
+        eprintln!("usage: bit8 <rom.ch8>");
+        process::exit(1);
+    });
+
+    let rom = fs::read(&path).unwrap_or_else(|e| {
+        eprintln!("cannot read {path}: {e}");
+        process::exit(1);
+    });
+
+    let mut chip8 = Chip8::new();
+    chip8.load(&rom);
+
+    // Old programs end with a jump to itself ("stop here").
+    // Stop when pc does not change after a step. Stop after 10,000 steps in all cases.
+    for _ in 0..10_000 {
+        let before = chip8.pc;
+        chip8.step();
+        if chip8.pc == before {
+            break;
+        }
+    }
+
+    print!("{}", chip8.render());
+}
+
+const WIDTH: usize = 64;
+const HEIGHT: usize = 32;
 
 pub struct Chip8 {
     memory: [u8; 4096],
@@ -46,6 +77,9 @@ impl Chip8 {
 
     pub fn execute(&mut self, instruction: Instruction) {
         match instruction {
+            Instruction::ClearScreen => {
+                self.display = [false; WIDTH * HEIGHT];
+            },
             Instruction::SetRegister { x, nn} => {
                 self.variable[x as usize] = nn;
             },
@@ -53,11 +87,45 @@ impl Chip8 {
                 self.i_pointer = nnn;
             },
             Instruction::AddValueToRegister { x, nn } => {
-                self.variable[x as usize] = self.variable[x as usize] + nn
+                // 7XNN wraps at 255 and does not change VF.
+                self.variable[x as usize] = self.variable[x as usize].wrapping_add(nn);
             },
             Instruction::JumpTo { nnn } => {
                 self.pc = nnn;
             },
+            Instruction::Draw { x, y, n } => {
+                // The start position wraps. Pixels past the right or bottom edge are clipped.
+                let start_x = self.variable[x as usize] as usize % WIDTH;
+                let start_y = self.variable[y as usize] as usize % HEIGHT;
+
+                let mut collision = false;
+
+                for r in 0..n as usize {
+                    let pixel_y = start_y + r;
+                    if pixel_y >= HEIGHT {
+                        break;
+                    }
+
+                    let sprite = self.memory[self.i_pointer as usize + r];
+
+                    for b in 0..8 {
+                        let pixel_x = start_x + b;
+                        if pixel_x >= WIDTH {
+                            break;
+                        }
+
+                        // Bit 7 is the leftmost pixel, so shift bit (7 - b) to the far right.
+                        let bit = (sprite >> (7 - b)) & 1;
+                        if bit == 1 {
+                            if self.toggle_bit(pixel_x, pixel_y) {
+                                collision = true;
+                            }
+                        }
+                    }
+                }
+
+                self.variable[0xF] = collision as u8;
+            }
             _ => panic!(),
         }
     }
@@ -71,13 +139,13 @@ impl Chip8 {
     pub fn display_view(&self, x: u8, y: u8) -> String {
         // display hast  64 bits of wide and 32 bits of high
 
-        let x_max = 63;
-        let y_max = 31;
+        let x_max = 64;
+        //let y_max = 31;
 
         // at the first row, x define the index of the bit we try to view.
         // at the second row, x + the max number of x is the index
-        // then at the y row, we have x * x_max * y as the index.
-        let range_start_index: usize =  (x * x_max * y) as usize ;
+        // then at the y row, we have x + x_max * y as the index.
+        let range_start_index: usize =  x as usize + (x_max as usize * y as usize);
         let range_end_index: usize = range_start_index + 8;
 
         let range: [bool; 8] = self.display[range_start_index..range_end_index].try_into().expect("slice must have length 8");
@@ -90,6 +158,28 @@ impl Chip8 {
 
         // let display_row = "........";
         result
+    }
+
+    pub fn toggle_bit(&mut self, x: usize, y: usize) -> bool {
+        let index = x + WIDTH * y;
+        let was_on = self.display[index];
+        self.display[index] ^= true;
+        was_on
+    }
+
+    pub fn render(&self) -> String {
+        let mut out = String::with_capacity((WIDTH + 1) * HEIGHT);
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                out.push(if self.display[x + WIDTH * y] { '#' } else { '.' });
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    pub fn pc(&self) -> u16 {
+        self.pc
     }
 }
 
@@ -287,6 +377,13 @@ mod tests {
         assert_eq!(chip8_instance.display_view(0, 0), "#.......")
     }
 
+    // toggle display bit.
+    #[test]
+    fn toggle_display_bit_works() {
+        let mut chip8_instance = Chip8::new();
+        chip8_instance.toggle_bit(0x0, 0x0);
+        assert_eq!(chip8_instance.display_view(0, 0), "#.......")
+    }
 
     // DXYN: draw an N-byte sprite from memory at I, at position (Vx, Vy). Set VF = collision.
     //
@@ -320,29 +417,42 @@ mod tests {
     // The draw uses XOR. A 1 bit flips the pixel, and a 0 bit changes nothing.
     // VF = 0 before the draw. If a pixel goes from on to off, VF = 1 (collision).
     // A game uses VF to detect a hit, for example the ball hits the paddle.
-    // #[test]
-    // fn op_dxyn_instruction_works() { 
-    //     let mut chip8_instance = Chip8::new();
-    //     // Draw the first sprite of IBM logo ROM
-    //     let program = [
-    //         0xA2, 0x08, // I = 0x208 (the sprite, after the code)
-    //         0x60, 0x0C, // V0 = 12
-    //         0x61, 0x08, // V1 = 8
-    //         0xD0, 0x1F, // draw 15 lines from I at (V0, V1)
-    //         // sprite: first strip of the IBM logo, 15 bytes, at 0x208
-    //         0xFF, 0x00, 0xFF, 0x00, 0x3C, 0x00, 0x3C, 0x00,
-    //         0x3C, 0x00, 0x3C, 0x00, 0xFF, 0x00, 0xFF,
-    //     ];
+    #[test]
+    fn op_dxyn_instruction_works() { 
+        let mut chip8_instance = Chip8::new();
+        // Draw the first sprite of IBM logo ROM
+        let program = [
+            0xA2, 0x08, // I = 0x208 (the sprite, after the code)
+            0x60, 0x0C, // V0 = 12
+            0x61, 0x08, // V1 = 8
+            0xD0, 0x1F, // draw 15 lines from I at (V0, V1)
+            // sprite: first strip of the IBM logo, 15 bytes, at 0x208
+            0xFF, 0x00, 0xFF, 0x00, 0x3C, 0x00, 0x3C, 0x00,
+            0x3C, 0x00, 0x3C, 0x00, 0xFF, 0x00, 0xFF,
+        ];
 
-    //     chip8_instance.load(&program);
-    //     chip8_instance.step();
-    //     chip8_instance.step();
-    //     chip8_instance.step();
-    //     chip8_instance.step();
+        chip8_instance.load(&program);
+        chip8_instance.step();
+        chip8_instance.step();
+        chip8_instance.step();
+        chip8_instance.step();
 
-    //     assert_eq!(chip8_instance.pc, 0x20A);
-    //     assert_eq!(chip8_instance.i_pointer, 0x22A);
-    //     assert_eq!(chip8_instance.variable[0x0], 0x0C);
-    //     assert_eq!(chip8_instance.variable[0x1], 0x08);
-    // }
+        assert_eq!(chip8_instance.pc, 0x208);
+        assert_eq!(chip8_instance.i_pointer, 0x208);
+        assert_eq!(chip8_instance.variable[0xF], 0); // empty screen, so no collision
+
+        // row 0: FF at y = 8
+        assert!(chip8_instance.display[524]);   // (12, 8) first pixel
+        assert!(chip8_instance.display[531]);   // (19, 8) last pixel
+        assert!(!chip8_instance.display[532]);  // (20, 8) right of the sprite
+
+        // row 1: 00 at y = 9
+        assert!(!chip8_instance.display[588]);  // (12, 9)
+
+        // row 4: 3C at y = 12
+        assert!(!chip8_instance.display[781]);  // (13, 12)
+        assert!(chip8_instance.display[782]);   // (14, 12)
+        assert!(chip8_instance.display[785]);   // (17, 12)
+        assert!(!chip8_instance.display[786]);  // (18, 12)
+    }
 }
