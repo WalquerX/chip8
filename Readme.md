@@ -76,6 +76,10 @@ When an operand does not fit in the instruction, put it in the machine state and
 
 I was following Cowgod's technical reference. It describes the `DXYN` instruction as drawing a sprite (a rectangle of bits of 8 x n, where n can be up to 15). But the word sprite, if you look it up, means something similar to ghost, because it is trying to convey the idea of a figure floating independent of the background. That is not what happens in the CHIP-8 display. It turns out the name sprite was added later and was not in the original description of what the draw instruction does. The word originally used is pattern.
 
+![CHIP-8 draws the IBM logo strip by strip](docs/ibm_logo_dxyn.gif)
+
+The IBM logo ROM draws the logo with 6 `D01F` instructions, in strips of 8 x 15 pixels. For each strip, "I" holds the address of its first byte, and the draw reads 15 bytes from there (one byte(8 bits) is one row), and V0, V1 give the top-left corner (as a x,y coordinate). Blue pixels are the new strip.
+
 - [RCA COSMAC VIP instruction manual, 1978](https://vintagecomputer.com/rca-cosmac-vip-instruction-manual-1978.html)
 
 ## References
